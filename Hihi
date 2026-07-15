@@ -1,0 +1,542 @@
+-- [[ MOBILE TABBED MENU - FULL FEATURES & FIXES ]] --
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Xóa GUI cũ tránh trùng lặp
+if CoreGui:FindFirstChild("MobileBaseGUI") then 
+    CoreGui:FindFirstChild("MobileBaseGUI"):Destroy() 
+end
+
+local ScreenGui = Instance.new("ScreenGui", CoreGui)
+ScreenGui.Name = "MobileBaseGUI"
+ScreenGui.ResetOnSpawn = false
+
+-- NÚT ẨN/HIỆN MENU
+local ToggleButton = Instance.new("TextButton", ScreenGui)
+ToggleButton.Position = UDim2.new(0.05, 0, 0.15, 0)
+ToggleButton.Size = UDim2.new(0, 80, 0, 45)
+ToggleButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+ToggleButton.Text = "Tuấn dz"
+ToggleButton.TextColor3 = Color3.new(1, 1, 1)
+ToggleButton.TextSize = 14
+ToggleButton.Font = Enum.Font.SourceSansBold
+Instance.new("UICorner", ToggleButton).CornerRadius = UDim.new(0, 10)
+
+local ButtonUIStroke = Instance.new("UIStroke", ToggleButton)
+ButtonUIStroke.Color = Color3.fromRGB(60, 60, 60)
+ButtonUIStroke.Thickness = 1.5
+
+-- MENU CHÍNH (CĂN GIỮA)
+local MainMenu = Instance.new("Frame", ScreenGui)
+MainMenu.AnchorPoint = Vector2.new(0.5, 0.5)
+MainMenu.Position = UDim2.new(0.5, 0, 0.5, 0)
+MainMenu.Size = UDim2.new(0, 350, 0, 230)
+MainMenu.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+Instance.new("UICorner", MainMenu).CornerRadius = UDim.new(0, 8)
+
+local MenuUIStroke = Instance.new("UIStroke", MainMenu)
+MenuUIStroke.Color = Color3.fromRGB(50, 50, 50)
+MenuUIStroke.Thickness = 1.5
+
+-- SIDEBAR (TRÁI)
+local Sidebar = Instance.new("Frame", MainMenu)
+Sidebar.Size = UDim2.new(0, 85, 1, 0)
+Sidebar.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 8)
+
+local SidebarLayout = Instance.new("UIListLayout", Sidebar)
+SidebarLayout.Padding = UDim.new(0, 6)
+SidebarLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+SidebarLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+
+local Padding = Instance.new("UIPadding", Sidebar)
+Padding.PaddingTop = UDim.new(0, 8)
+
+-- CONTENT AREA (PHẢI)
+local ContentArea = Instance.new("Frame", MainMenu)
+ContentArea.Position = UDim2.new(0, 95, 0, 5)
+ContentArea.Size = UDim2.new(1, -105, 1, -10)
+ContentArea.BackgroundTransparency = 1
+
+-- HÀM TẠO TRANG CUỘN
+local function CreatePage()
+    local page = Instance.new("ScrollingFrame", ContentArea)
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.ScrollBarThickness = 3
+    page.ScrollBarImageColor3 = Color3.fromRGB(80, 80, 80)
+    page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    
+    local listLayout = Instance.new("UIListLayout", page)
+    listLayout.Padding = UDim.new(0, 6)
+    listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    
+    listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        page.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 10)
+    end)
+    
+    return page
+end
+
+local PageChinh = CreatePage()
+local PagePhu = CreatePage()
+PagePhu.Visible = false
+
+-- HÀM TẠO NÚT BẬT/TẮT (THAY ĐỔI VỊ TRÍ THẲNG HÀNG: [Tên] -> [Ô Số] -> [On/Off])
+local function CreateToggle(parent, name, hasTextBox, defaultVal, callback)
+    local Row = Instance.new("TextButton", parent)
+    Row.Size = UDim2.new(1, -5, 0, 38)
+    Row.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    Row.Text = "  " .. name
+    Row.TextColor3 = Color3.fromRGB(220, 220, 220)
+    Row.TextSize = 13
+    Row.Font = Enum.Font.SourceSansSemibold
+    Row.TextXAlignment = Enum.TextXAlignment.Left
+    Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 5)
+    
+    local RowStroke = Instance.new("UIStroke", Row)
+    RowStroke.Color = Color3.fromRGB(50, 50, 50)
+    RowStroke.Thickness = 1
+
+    -- Checkbox (Luôn nằm ngoài cùng bên phải: cách lề 8px)
+    local Checkbox = Instance.new("Frame", Row)
+    Checkbox.Size = UDim2.new(0, 18, 0, 18)
+    Checkbox.Position = UDim2.new(1, -26, 0.5, -9)
+    Checkbox.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    Instance.new("UICorner", Checkbox).CornerRadius = UDim.new(0, 4)
+    
+    local TextBox = nil
+    if hasTextBox then
+        -- TextBox (Nằm bên trái Checkbox: cách Checkbox một khoảng vừa mắt)
+        TextBox = Instance.new("TextBox", Row)
+        TextBox.Size = UDim2.new(0, 35, 0, 20)
+        TextBox.Position = UDim2.new(1, -68, 0.5, -10)
+        TextBox.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+        TextBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+        TextBox.Text = tostring(defaultVal)
+        TextBox.TextSize = 12
+        TextBox.Font = Enum.Font.SourceSansBold
+        TextBox.ClearTextOnFocus = false
+        Instance.new("UICorner", TextBox).CornerRadius = UDim.new(0, 3)
+        
+        local BoxStroke = Instance.new("UIStroke", TextBox)
+        BoxStroke.Color = Color3.fromRGB(70, 70, 70)
+        BoxStroke.Thickness = 1
+    end
+    
+    local isOn = false
+    local currentNumValue = defaultVal
+
+    local function triggerCallback()
+        task.spawn(function()
+            callback(isOn, currentNumValue)
+        end)
+    end
+
+    Row.MouseButton1Click:Connect(function()
+        isOn = not isOn
+        if isOn then
+            Checkbox.BackgroundColor3 = Color3.fromRGB(46, 204, 113)
+            Row.TextColor3 = Color3.fromRGB(255, 255, 255)
+        else
+            Checkbox.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+            Row.TextColor3 = Color3.fromRGB(220, 220, 220)
+        end
+        triggerCallback()
+    end)
+
+    if TextBox then
+        TextBox:GetPropertyChangedSignal("Text"):Connect(function()
+            local num = tonumber(TextBox.Text)
+            if num then
+                currentNumValue = num
+                if isOn then
+                    triggerCallback()
+                end
+            end
+        end)
+    end
+end
+
+-- HÀM TẠO TAB
+local tabs = {}
+local function CreateTab(name, targetPage)
+    local Btn = Instance.new("TextButton", Sidebar)
+    Btn.Size = UDim2.new(0.9, 0, 0, 35)
+    Btn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    Btn.Text = name
+    Btn.TextColor3 = Color3.fromRGB(180, 180, 180)
+    Btn.TextSize = 14
+    Btn.Font = Enum.Font.SourceSansBold
+    Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 5)
+    
+    local function updateTabVisuals()
+        for _, tabInfo in ipairs(tabs) do
+            if tabInfo.Button == Btn then
+                tabInfo.Button.BackgroundColor3 = Color3.fromRGB(65, 65, 65)
+                tabInfo.Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+                tabInfo.Page.Visible = true
+            else
+                tabInfo.Button.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+                tabInfo.Button.TextColor3 = Color3.fromRGB(180, 180, 180)
+                tabInfo.Page.Visible = false
+            end
+        end
+    end
+    
+    Btn.MouseButton1Click:Connect(updateTabVisuals)
+    table.insert(tabs, {Button = Btn, Page = targetPage})
+    
+    if #tabs == 1 then
+        Btn.BackgroundColor3 = Color3.fromRGB(65, 65, 65)
+        Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        targetPage.Visible = true
+    end
+end
+
+CreateTab("Chính", PageChinh)
+CreateTab("Phụ", PagePhu)
+
+-- ==========================================
+-- [[ KHỞI TẠO LOGIC LOGIC & BIẾN TOÀN CỤC ]] --
+-- ==========================================
+
+local SpeedEnabled = false
+local SpeedValue = 30
+
+local JumpEnabled = false
+local JumpValue = 50
+
+local InfJumpEnabled = false
+local NoclipEnabled = false
+local FlyEnabled = false
+local FlySpeed = 50
+
+local FullbrightEnabled = false
+local NofogEnabled = false
+
+-- Duy trì trạng thái liên tục
+RunService.RenderStepped:Connect(function()
+    local character = LocalPlayer.Character
+    if character then
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            if SpeedEnabled then
+                humanoid.WalkSpeed = SpeedValue
+            end
+            if JumpEnabled then
+                if humanoid.UseJumpPower then
+                    humanoid.JumpPower = JumpValue
+                else
+                    humanoid.JumpHeight = JumpValue / 3.5
+                end
+            end
+            if NoclipEnabled then
+                for _, part in ipairs(character:GetDescendants()) do
+                    if part:IsA("BasePart") and part.CanCollide then
+                        part.CanCollide = false
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ==========================================
+-- [[ CHỨC NĂNG NGẦM: ANTI-AFK ]] -----------
+-- ==========================================
+task.spawn(function()
+    LocalPlayer.Idled:Connect(function()
+        local VirtualUser = game:GetService("VirtualUser")
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new(0, 0))
+    end)
+end)
+
+-- ==========================================
+-- [[ THIẾT LẬP CÁC PHÍM NĂNG TRONG MENU ]] --
+-- ==========================================
+
+-- --- TAB CHÍNH ---
+
+CreateToggle(PageChinh, "Chạy nhanh", true, 30, function(state, value)
+    SpeedEnabled = state
+    SpeedValue = value
+    if not state then
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid.WalkSpeed = 16 end
+    end
+end)
+
+CreateToggle(PageChinh, "Jump Power", true, 50, function(state, value)
+    JumpEnabled = state
+    JumpValue = value
+    if not state then
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if humanoid then 
+            if humanoid.UseJumpPower then
+                humanoid.JumpPower = 50
+            else
+                humanoid.JumpHeight = 7.2
+            end
+        end
+    end
+end)
+
+UserInputService.JumpRequest:Connect(function()
+    if InfJumpEnabled then
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+CreateToggle(PageChinh, "Inf Jump", false, nil, function(state)
+    InfJumpEnabled = state
+end)
+
+CreateToggle(PageChinh, "Noclip", false, nil, function(state)
+    NoclipEnabled = state
+end)
+
+-- SỬA LỖI FLY (Hỗ trợ bay 3D theo hướng Camera trực quan và mượt mà)
+local flyBodyGyro, flyBodyVelocity
+CreateToggle(PageChinh, "Fly", true, 50, function(state, value)
+    FlyEnabled = state
+    FlySpeed = value
+    
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    
+    if not state then
+        if flyBodyGyro then flyBodyGyro:Destroy() flyBodyGyro = nil end
+        if flyBodyVelocity then flyBodyVelocity:Destroy() flyBodyVelocity = nil end
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid.PlatformStand = false end
+    else
+        if root then
+            local humanoid = character:FindFirstChildOfClass("Humanoid")
+            if humanoid then humanoid.PlatformStand = true end
+            
+            flyBodyGyro = Instance.new("BodyGyro", root)
+            flyBodyGyro.P = 9e4
+            flyBodyGyro.maxTorque = Vector3.new(9e9, 9e9, 9e9)
+            flyBodyGyro.cframe = root.CFrame
+            
+            flyBodyVelocity = Instance.new("BodyVelocity", root)
+            flyBodyVelocity.velocity = Vector3.new(0, 0.1, 0)
+            flyBodyVelocity.maxForce = Vector3.new(9e9, 9e9, 9e9)
+            
+            task.spawn(function()
+                while FlyEnabled and character.Parent and root.Parent do
+                    local camera = workspace.CurrentCamera
+                    local moveDirection = Vector3.new(0, 0, 0)
+                    
+                    -- Lấy hướng di chuyển WASD (dành cho PC / Emulator / Keyboard)
+                    if UserInputService:GetFocusedTextBox() == nil then
+                        if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                            moveDirection = moveDirection + camera.CFrame.LookVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+                            moveDirection = moveDirection - camera.CFrame.LookVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+                            moveDirection = moveDirection - camera.CFrame.RightVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+                            moveDirection = moveDirection + camera.CFrame.RightVector
+                        end
+                        -- Phím Space để bay lên trực tiếp, LeftShift để hạ thấp trực tiếp
+                        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                            moveDirection = moveDirection + Vector3.new(0, 1, 0)
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+                            moveDirection = moveDirection - Vector3.new(0, 1, 0)
+                        end
+                    end
+                    
+                    -- Hỗ trợ Mobile (Dynamic Joystick & Touch)
+                    if humanoid and humanoid.MoveDirection.Magnitude > 0 then
+                        local camLook = camera.CFrame.LookVector
+                        local camRight = camera.CFrame.RightVector
+                        local flatMove = humanoid.MoveDirection
+                        moveDirection = (camLook * (flatMove:Dot(camera.CFrame.LookVector))) + (camRight * (flatMove:Dot(camera.CFrame.RightVector)))
+                        
+                        if UserInputService:IsKeyDown(Enum.KeyCode.Space) or UserInputService.TouchEnabled and humanoid.Jump then
+                            moveDirection = moveDirection + Vector3.new(0, 0.8, 0)
+                        end
+                    end
+                    
+                    if moveDirection.Magnitude > 0 then
+                        flyBodyVelocity.velocity = moveDirection.Unit * FlySpeed
+                    else
+                        flyBodyVelocity.velocity = Vector3.new(0, 0.1, 0)
+                    end
+                    
+                    flyBodyGyro.cframe = camera.CFrame
+                    task.wait()
+                end
+            end)
+        end
+    end
+end)
+
+
+-- --- TAB PHỤ ---
+
+local originalAmbient = Lighting.Ambient
+local originalOutdoorAmbient = Lighting.OutdoorAmbient
+local originalBrightness = Lighting.Brightness
+local originalClockTime = Lighting.ClockTime
+local originalFogStart = Lighting.FogStart
+local originalFogEnd = Lighting.FogEnd
+
+-- 1. Fullbright
+local fbConnection
+CreateToggle(PagePhu, "Fullbright", false, nil, function(state)
+    FullbrightEnabled = state
+    if state then
+        fbConnection = Lighting.Changed:Connect(function()
+            if FullbrightEnabled then
+                Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+                Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
+                Lighting.Brightness = 2
+                Lighting.ClockTime = 14
+            end
+        end)
+        Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+        Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
+        Lighting.Brightness = 2
+        Lighting.ClockTime = 14
+    else
+        if fbConnection then fbConnection:Disconnect() end
+        Lighting.Ambient = originalAmbient
+        Lighting.OutdoorAmbient = originalOutdoorAmbient
+        Lighting.Brightness = originalBrightness
+        Lighting.ClockTime = originalClockTime
+    end
+end)
+
+-- 2. Nofog
+local nofogConnection
+CreateToggle(PagePhu, "Nofog", false, nil, function(state)
+    NofogEnabled = state
+    if state then
+        nofogConnection = Lighting.Changed:Connect(function()
+            if NofogEnabled then
+                Lighting.FogStart = 9e9
+                Lighting.FogEnd = 9e9
+                for _, obj in ipairs(Lighting:GetDescendants()) do
+                    if obj:IsA("Atmosphere") then
+                        obj.Density = 0
+                    end
+                end
+            end
+        end)
+        Lighting.FogStart = 9e9
+        Lighting.FogEnd = 9e9
+    else
+        if nofogConnection then nofogConnection:Disconnect() end
+        Lighting.FogStart = originalFogStart
+        Lighting.FogEnd = originalFogEnd
+        for _, obj in ipairs(Lighting:GetDescendants()) do
+            if obj:IsA("Atmosphere") then
+                obj.Density = 0.3
+            end
+        end
+    end
+end)
+
+--3 esp
+CreateToggle(PagePhu, "ESP Hộp", false, nil, function(state)
+    _G.ESPEnabled = state
+    
+    -- Hàm xử lý khung viền cho từng người chơi
+    local function applyESP(player)
+        if player == LocalPlayer then return end
+        
+        -- Dùng vòng lặp kiểm tra nhân vật
+        task.spawn(function()
+            while _G.ESPEnabled do
+                if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                    -- Kiểm tra xem đã có ESP chưa
+                    if not player.Character:FindFirstChild("ESPBox") then
+                        local highlight = Instance.new("Highlight")
+                        highlight.Name = "ESPBox"
+                        highlight.Adornee = player.Character
+                        highlight.FillTransparency = 1
+                        highlight.OutlineTransparency = 0
+                        highlight.OutlineColor = Color3.fromRGB(255, 255, 255) -- Màu trắng (đổi màu tùy ý)
+                        highlight.Parent = player.Character
+                    end
+                end
+                task.wait(0.5) -- Quét lại mỗi nửa giây để đảm bảo khi chết sống lại vẫn có
+            end
+            
+            -- Xóa khi tắt ESP
+            if player.Character and player.Character:FindFirstChild("ESPBox") then
+                player.Character.ESPBox:Destroy()
+            end
+        end)
+    end
+
+    if state then
+        -- Áp dụng cho người đang có mặt
+        for _, p in pairs(Players:GetPlayers()) do
+            applyESP(p)
+        end
+        -- Lắng nghe người mới vào
+        _G.ESPAddedConn = Players.PlayerAdded:Connect(applyESP)
+    else
+        -- Ngắt kết nối khi tắt
+        if _G.ESPAddedConn then _G.ESPAddedConn:Disconnect() end
+    end
+end)
+
+-- Kéo thả mượt mà
+local function dragify(frame)
+    local dragToggle, dragStart, startPos
+    
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragToggle = true
+            dragStart = input.Position
+            startPos = frame.Position
+            
+            local connection
+            connection = input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragToggle = false
+                    connection:Disconnect()
+                end
+            end)
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if dragToggle and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(
+                startPos.X.Scale, 
+                startPos.X.Offset + delta.X, 
+                startPos.Y.Scale, 
+                startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+dragify(MainMenu)
+dragify(ToggleButton)
+
+ToggleButton.MouseButton1Click:Connect(function() 
+    MainMenu.Visible = not MainMenu.Visible 
+end)
