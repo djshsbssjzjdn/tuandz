@@ -2,6 +2,8 @@
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService") 
+local Lighting = game:GetService("Lighting")
 
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
@@ -231,220 +233,60 @@ local function CreateButton(parent, name, callback)
     end)
 end
 
--- === ANTI-AFK (Chạy ẩn ở dưới cùng) ===
-Player.Idled:Connect(function()
-    VirtualUser:CaptureController()
-    VirtualUser:ClickButton2(Vector2.new())
-end)
-
--- [[ KHU VỰC THÊM CHỨC NĂNG ]] --
+-- [[ KHU VỰC CHỨC NÁNG ]] --
 
 -- ---------- CHÍNH ----------
----CHẠY NHANH
+CreateToggle(PageChinh, "Speed", 30, function(s, v) if Player.Character and Player.Character:FindFirstChildOfClass("Humanoid") then Player.Character.Humanoid.WalkSpeed = s and v or 16 end end)
+CreateToggle(PageChinh, "JumpPower", 50, function(s, v) if Player.Character and Player.Character:FindFirstChildOfClass("Humanoid") then Player.Character.Humanoid.UseJumpPower = true; Player.Character.Humanoid.JumpPower = s and v or 50 end end)
 
-local defaultSpeed = 16 -- Giá trị dự phòng
+local infJump = false
+UserInputService.JumpRequest:Connect(function() if infJump and Player.Character and Player.Character:FindFirstChild("Humanoid") then Player.Character.Humanoid:ChangeState("Jumping") end end)
+CreateButton(PageChinh, "Nhảy vô hạn", function(s) infJump = s end)
 
-CreateToggle(PageChinh, "Chạy nhanh", 30, function(state, value)
-    local hum = Player.Character and Player.Character:FindFirstChildOfClass("Humanoid")
-    if hum then
-        if state then
-            -- Khi bật: Lưu lại tốc độ hiện tại của game (để lúc tắt trả về đúng)
-            defaultSpeed = hum.WalkSpeed
-            hum.WalkSpeed = value
-        else
-            -- Khi tắt: Trả về tốc độ gốc đã lưu
-            hum.WalkSpeed = defaultSpeed
-        end
-    end
-end)
-
--- Tạo biến lưu giá trị gốc
-local defaultJumpPower = 50 -- Giá trị dự phòng
-local player = game:GetService("Players").LocalPlayer
-
--- Cập nhật giá trị gốc ngay khi nhân vật xuất hiện
-player.CharacterAdded:Connect(function(char)
-    local hum = char:WaitForChild("Humanoid")
-    defaultJumpPower = hum.JumpPower
-end)
-
-
--- Chức năng Nhảy cao
-CreateToggle(PageChinh, "Nhảy cao", 50, function(state, value)
-    local char = player.Character
-    local humanoid = char and char:FindFirstChild("Humanoid")
-    
-    if humanoid then
-        humanoid.UseJumpPower = true
-        if state then
-            humanoid.JumpPower = value
-        else
-            -- Trả về giá trị gốc của map đó
-            humanoid.JumpPower = defaultJumpPower
-        end
-    end
-end)
-
------nhảy vô hạn
-local UserInputService = game:GetService("UserInputService")
-local player = game:GetService("Players").LocalPlayer
-local infinityJumpEnabled = false -- Biến trạng thái
-
--- 1. Tạo nút bật/tắt (Dùng CreateButton vì không cần chỉnh số)
-CreateButton(PageChinh, "Nhảy vô tận", function(state)
-    infinityJumpEnabled = state
-    if state then
-        print("Đã bật Infinity Jump")
-    else
-        print("Đã tắt Infinity Jump")
-    end
-end)
-
--- 2. Xử lý logic nhảy vô tận
-UserInputService.JumpRequest:Connect(function()
-    if infinityJumpEnabled and player.Character then
-        local humanoid = player.Character:FindFirstChild("Humanoid")
-        if humanoid then
-            humanoid:ChangeState("Jumping")
-        end
-    end
-end)
-
----noclip
--- Biến trạng thái
-local isNoclipOn = false
-
--- Vòng lặp "ép" nhân vật đi xuyên tường
-RunService.Stepped:Connect(function()
-    if isNoclipOn then
-        local character = game.Players.LocalPlayer.Character
-        if character then
-            for _, part in pairs(character:GetDescendants()) do
-                if part:IsA("BasePart") and part.CanCollide then
-                    part.CanCollide = false
-                end
-            end
-        end
-    end
-end)
-
--- Tạo nút trên PageChinh
-CreateButton(PageChinh, "Noclip", function(state)
-    isNoclipOn = state
-    
-    -- Nếu tắt Noclip, bật lại va chạm ngay lập tức
-    if not state then
-        local character = game.Players.LocalPlayer.Character
-        if character then
-            for _, part in pairs(character:GetDescendants()) do
-                if part:IsA("BasePart") then
-                    part.CanCollide = true
-                end
-            end
-        end
-    end
-end)
+local noclip = false
+RunService.Stepped:Connect(function() if noclip and Player.Character then for _,p in pairs(Player.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end end end)
 
 -- ---------- PHỤ ----------
-
----fullbring and nofog
-
-local Lighting = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
-
--- Trạng thái riêng biệt
-local isFullbrightOn = false
-local isNoFogOn = false
-
--- Vòng lặp "bất bại" (chống game reset lại)
-RunService.RenderStepped:Connect(function()
-    if isFullbrightOn then
-        Lighting.Brightness = 2
-        Lighting.ClockTime = 14
-        Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
-        Lighting.GlobalShadows = false
-    end
-    
-    if isNoFogOn then
-        Lighting.FogEnd = 999999
-        Lighting.FogStart = 0
-    end
-end)
-
--- Nút 1: Fullbright
-CreateButton(PagePhu, "Fullbright", function(state)
-    isFullbrightOn = state
-    if not state then 
-        -- Reset về mặc định khi tắt
-        Lighting.Brightness = 1
-        Lighting.ClockTime = 12
-        Lighting.OutdoorAmbient = Color3.fromRGB(127, 127, 127)
-        Lighting.GlobalShadows = true
-    end
-end)
-
--- Nút 2: No Fog
-CreateButton(PagePhu, "No Fog", function(state)
-    isNoFogOn = state
-    if not state then 
-        Lighting.FogEnd = 1000 -- Reset sương mù về khoảng cách thường
-    end
-end)
-
+CreateButton(PagePhu, "Fullbright", function(s) Lighting.Brightness = s and 2 or 1; Lighting.OutdoorAmbient = s and Color3.new(1,1,1) or Color3.new(0.5,0.5,0.5) end)
+CreateButton(PagePhu, "No Fog", function(s) Lighting.FogEnd = s and 999999 or 1000 end)
 
 -- ---------- PVP ----------
-
-CreateToggle(PagePvp, "ESP Hộp", false, function(state)
-    _G.ESPEnabled = state
+-- ESP Hộp (Viền) - Bản Tự Động Cập Nhật
+CreateButton(PagePVP, "ESP Viền", function(state)
+    _G.ESP = state
     
-    -- Hàm xử lý khung viền cho từng người chơi
-    local function applyESP(player)
-        if player == Player then return end -- Sử dụng biến 'Player' đã khai báo ở đầu script của bạn
-        
-        -- Dùng vòng lặp kiểm tra nhân vật
-        task.spawn(function()
-            while _G.ESPEnabled do
-                if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-                    -- Kiểm tra xem đã có ESP chưa
-                    if not player.Character:FindFirstChild("ESPBox") then
-                        local highlight = Instance.new("Highlight")
-                        highlight.Name = "ESPBox"
-                        highlight.Adornee = player.Character
-                        highlight.FillTransparency = 1 -- Trong suốt phần ruột
-                        highlight.OutlineTransparency = 0 -- Hiện rõ nét viền
-                        highlight.OutlineColor = Color3.fromRGB(255, 0, 0) -- Đổi thành màu ĐỎ cho hợp không khí PVP
-                        highlight.Parent = player.Character
-                    end
-                end
-                task.wait(0.5) -- Quét lại mỗi nửa giây để đảm bảo khi chết sống lại vẫn có
-            end
-            
-            -- Xóa khi tắt ESP
-            if player.Character and player.Character:FindFirstChild("ESPBox") then
-                player.Character.ESPBox:Destroy()
-            end
-        end)
+    local function apply(p)
+        -- Kiểm tra nếu người chơi không phải là mình
+        if p ~= Player and p.Character then
+            local char = p.Character
+            -- Chỉ thêm Highlight nếu chưa có
+            local h = char:FindFirstChild("ESPBox") or Instance.new("Highlight", char)
+            h.Name = "ESPBox"
+            h.Enabled = _G.ESP -- Luôn cập nhật theo trạng thái hiện tại
+            h.FillTransparency = 1        
+            h.OutlineTransparency = 0     
+            h.OutlineColor = Color3.fromRGB(255, 0, 0)
+        end
     end
 
-    if state then
-        -- Áp dụng cho người đang có mặt
-        local PlayersService = game:GetService("Players")
-        for _, p in pairs(PlayersService:GetPlayers()) do
-            applyESP(p)
-        end
-        -- Lắng nghe người mới vào
-        _G.ESPAddedConn = PlayersService.PlayerAdded:Connect(applyESP)
-    else
-        -- Ngắt kết nối khi tắt
-        if _G.ESPAddedConn then _G.ESPAddedConn:Disconnect() end
-        
-        -- Xóa sạch ESP của tất cả người chơi ngay lập tức khi gạt nút sang OFF
-        local PlayersService = game:GetService("Players")
-        for _, p in pairs(PlayersService:GetPlayers()) do
+    -- 1. Nếu tắt ESP, xóa tất cả Highlight trên map
+    if not state then
+        for _, p in pairs(Players:GetPlayers()) do
             if p.Character and p.Character:FindFirstChild("ESPBox") then
                 p.Character.ESPBox:Destroy()
             end
         end
+        return
     end
+
+    -- 2. Nếu BẬT: Chạy vòng lặp để cập nhật liên tục (cách này an toàn nhất)
+    spawn(function()
+        while _G.ESP do
+            for _, p in pairs(Players:GetPlayers()) do
+                apply(p)
+            end
+            task.wait(1) -- Cứ 1 giây quét lại danh sách 1 lần
+        end
+    end)
 end)
 
